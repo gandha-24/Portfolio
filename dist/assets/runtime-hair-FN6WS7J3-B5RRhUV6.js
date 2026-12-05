@@ -1,0 +1,1 @@
+import{s as e}from"./runtime-chunk-7XNOCGU4-Cgi_N95a.js";import{hn as t,mn as n}from"./index-DdbZ8c3X.js";t(`Hair`,(t,n,r)=>new e(t,n,r)),n(`hair`);

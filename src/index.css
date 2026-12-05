@@ -1,0 +1,214 @@
+@import "tailwindcss";
+@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@theme {
+  --font-display: "Outfit Variable", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #011329;
+    color: #f8fafc;
+    overflow-x: clip;
+  }
+}
+
+/* Monumental background typography */
+.hero-display-text {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 0.85;
+  text-transform: uppercase;
+  user-select: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(218, 232, 248, 0.72) 55%,
+    rgba(148, 178, 212, 0.22) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 18px 42px rgba(1, 14, 34, 0.55));
+}
+
+.hero-display-text-secondary {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 0.85;
+  text-transform: uppercase;
+  user-select: none;
+  background: linear-gradient(
+    180deg,
+    rgba(241, 247, 255, 0.88) 0%,
+    rgba(186, 212, 238, 0.56) 58%,
+    rgba(116, 152, 192, 0.14) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 22px 52px rgba(1, 14, 34, 0.65));
+}
+
+/* Muted dark slate-blue oversized CREATOR letters revealed behind subject from Frame 70 */
+.hero-creator-letter {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.88;
+  text-transform: uppercase;
+  user-select: none;
+  background: linear-gradient(
+    180deg,
+    rgba(148, 163, 184, 0.34) 0%,
+    rgba(100, 116, 139, 0.22) 56%,
+    rgba(51, 65, 85, 0.08) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  will-change: opacity, transform;
+}
+
+/* Seamless infinite right-to-left horizontal tracks */
+@keyframes marquee-rtl {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.tech-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: marquee-rtl var(--marquee-duration, 42s) linear infinite;
+}
+
+.tech-marquee-wrapper:has(.tech-badge:hover) .tech-marquee-track,
+.tech-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Web glassmorphism / frosted-glass approximation for floating tech badges */
+.glass-tech-tile {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(12, 36, 72, 0.56) 55%,
+    rgba(3, 16, 38, 0.72) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 44px rgba(0, 8, 22, 0.6),
+    0 0 28px var(--icon-glow, rgba(0, 229, 255, 0.2));
+}
+
+.glass-tech-tile-depth {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(6, 24, 52, 0.62) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 32px rgba(0, 8, 22, 0.52),
+    0 0 22px var(--icon-glow, rgba(0, 229, 255, 0.14));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-tech-tile,
+  .glass-tech-tile-depth,
+  .glass-skill-card,
+  .glass-explanation-box {
+    background: rgba(6, 28, 56, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Frosted glassmorphism surfaces for Skills cards & explanation boxes */
+.glass-skill-card {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(7, 29, 61, 0.62) 48%,
+    rgba(2, 16, 38, 0.82) 100%
+  );
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 24px 60px rgba(0, 8, 24, 0.72);
+}
+
+.glass-explanation-box {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(8, 34, 70, 0.52) 60%,
+    rgba(3, 18, 42, 0.68) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 12px 32px rgba(0, 8, 24, 0.45);
+}
+
+/* Portrait bottom edge integration mask */
+.portrait-soft-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 1) 89%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 1) 89%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .tech-marquee-track {
+    animation: none !important;
+  }
+}

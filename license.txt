@@ -1,0 +1,11 @@
+Model Information:
+* title:	( FREE ) Robot Drone SDC-01
+* source:	https://sketchfab.com/3d-models/free-robot-drone-sdc-01-666c2f8810494952863f9cc8bd273133
+* author:	SDC PERFORMANCE™️ (https://sketchfab.com/3Duae)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "( FREE ) Robot Drone SDC-01" (https://sketchfab.com/3d-models/free-robot-drone-sdc-01-666c2f8810494952863f9cc8bd273133) by SDC PERFORMANCE™️ (https://sketchfab.com/3Duae) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
