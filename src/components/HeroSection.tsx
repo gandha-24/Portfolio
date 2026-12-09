@@ -12,7 +12,7 @@ const LETTER_FADE_SPAN = 6.5;
 
 function getFrameUrl(frameNumber: number): string {
   const padded = String(frameNumber).padStart(3, '0');
-  return `/output/ezgif-frame-${padded}.png`;
+  return `/output/ezgif-frame-${padded}.webp`;
 }
 
 function clamp01(val: number): number {
@@ -23,6 +23,19 @@ function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
 }
 
+function yieldToIdle(timeoutMs = 200): Promise<void> {
+  return new Promise((resolve) => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(() => resolve(), { timeout: timeoutMs });
+    } else {
+      window.setTimeout(resolve, 32);
+    }
+  });
+}
+
 export function HeroSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -30,10 +43,11 @@ export function HeroSection() {
 
   const framesRef = useRef<(HTMLImageElement | null)[]>(new Array(TOTAL_FRAMES).fill(null));
   const loadingSetRef = useRef<Set<number>>(new Set());
-  const targetFrameRef = useRef<number>(0); // 0 .. TOTAL_FRAMES - 1
+  const targetFrameRef = useRef<number>(0);
   const currentFrameRef = useRef<number>(0);
   const lastDrawnFrameRef = useRef<number>(-1);
   const needsDrawRef = useRef<boolean>(true);
+  const inViewRef = useRef<boolean>(true);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -44,6 +58,7 @@ export function HeroSection() {
     if (!ctx) return;
 
     let cancelled = false;
+    let rafId = 0;
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReducedMotion) {
@@ -51,36 +66,17 @@ export function HeroSection() {
       currentFrameRef.current = TOTAL_FRAMES - 1;
     }
 
-    const loadFrame = (index: number): Promise<void> => {
-      if (index < 0 || index >= TOTAL_FRAMES) return Promise.resolve();
-      if (framesRef.current[index] || loadingSetRef.current.has(index)) return Promise.resolve();
-
-      loadingSetRef.current.add(index);
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = getFrameUrl(index + 1);
-
-        const finish = () => {
-          loadingSetRef.current.delete(index);
-          if (cancelled) return resolve();
-          framesRef.current[index] = img;
-          needsDrawRef.current = true;
-          resolve();
-        };
-
-        img.onload = () => {
-          if (typeof img.decode === 'function') {
-            img.decode().then(finish).catch(finish);
-          } else {
-            finish();
-          }
-        };
-        img.onerror = () => {
-          loadingSetRef.current.delete(index);
-          resolve();
-        };
-      });
+    const resizeCanvas = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.max(1, Math.round(rect.width * dpr));
+      const targetH = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+        needsDrawRef.current = true;
+      }
+      scheduleRender();
     };
 
     const findNearestDecodedFrame = (targetIdx: number): HTMLImageElement | null => {
@@ -98,18 +94,6 @@ export function HeroSection() {
       return null;
     };
 
-    const resizeCanvas = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const targetW = Math.max(1, Math.round(rect.width * dpr));
-      const targetH = Math.max(1, Math.round(rect.height * dpr));
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
-        needsDrawRef.current = true;
-      }
-    };
-
     const drawFrameToCanvas = (frameIdx: number) => {
       const img = findNearestDecodedFrame(frameIdx);
       if (!img) return;
@@ -121,18 +105,15 @@ export function HeroSection() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cw, ch);
 
-      // Preserve exact 1920x1080 aspect ratio & subject proportions across desktop, tablet, mobile
       const imgW = img.naturalWidth || 1920;
       const imgH = img.naturalHeight || 1080;
 
-      // Subject in 1920x1080 spans x ~ 530..1675 (width ~1145, centerX ~1065 vs 960)
       const scaleByHeight = (ch * 0.9) / imgH;
       const scaleByWidth = (cw * 1.18) / 1145;
       const scale = Math.min(scaleByHeight, scaleByWidth);
 
       const dw = imgW * scale;
       const dh = imgH * scale;
-      // Offset left by ~4.5% of dw so the portrait subject centers cleanly across all frames
       const dx = (cw - dw) / 2 - dw * 0.045;
       const dy = ch - dh;
 
@@ -159,64 +140,16 @@ export function HeroSection() {
       }
     };
 
-    resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
-
-    // Preload critical initial frames (1..16) immediately, then progressive batched decode (17..116)
-    const runPreloadQueue = async () => {
-      if (prefersReducedMotion) {
-        await loadFrame(TOTAL_FRAMES - 1);
-        needsDrawRef.current = true;
-        return;
-      }
-
-      const initialPriority = Array.from({ length: 16 }, (_, i) => i);
-      await Promise.all(initialPriority.map((i) => loadFrame(i)));
-
-      const remaining = Array.from({ length: TOTAL_FRAMES - 16 }, (_, i) => i + 16);
-      const batchSize = 6;
-      for (let i = 0; i < remaining.length; i += batchSize) {
-        if (cancelled) break;
-        const slice = remaining.slice(i, i + batchSize);
-        await Promise.all(slice.map((idx) => loadFrame(idx)));
-      }
-    };
-    void runPreloadQueue();
-
-    // GSAP ScrollTrigger linking vertical scroll strictly 1:1 with sequence progress
-    const gsapCtx = gsap.context(() => {
-      if (prefersReducedMotion) return;
-
-      ScrollTrigger.create({
-        trigger: section,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: true,
-        onUpdate: (self) => {
-          const nextTarget = clamp01(self.progress) * (TOTAL_FRAMES - 1);
-          targetFrameRef.current = nextTarget;
-
-          // Prioritize loading nearby frames if user jumps rapidly
-          const rounded = Math.round(nextTarget);
-          for (let offset = -2; offset <= 4; offset++) {
-            const candidate = rounded + offset;
-            if (candidate >= 0 && candidate < TOTAL_FRAMES && !framesRef.current[candidate]) {
-              void loadFrame(candidate);
-            }
-          }
-        },
-      });
-    }, sectionRef);
-
-    // 60 FPS requestAnimationFrame render loop
-    let rafId = 0;
-    const renderLoop = () => {
-      rafId = window.requestAnimationFrame(renderLoop);
+    // On-demand render loop: runs at 60fps only when active/animating inside viewport, 0% idle CPU
+    const renderTick = () => {
+      rafId = 0;
+      if (cancelled || !inViewRef.current) return;
 
       const target = targetFrameRef.current;
       const diff = target - currentFrameRef.current;
+      const settling = Math.abs(diff) >= 0.015 && !prefersReducedMotion;
 
-      if (Math.abs(diff) < 0.02 || prefersReducedMotion) {
+      if (!settling) {
         currentFrameRef.current = target;
       } else {
         currentFrameRef.current += diff * 0.28;
@@ -234,13 +167,124 @@ export function HeroSection() {
           needsDrawRef.current = false;
         }
       }
+
+      if (settling || needsDrawRef.current) {
+        scheduleRender();
+      }
     };
 
-    renderLoop();
+    function scheduleRender() {
+      if (rafId || cancelled || !inViewRef.current) return;
+      rafId = window.requestAnimationFrame(renderTick);
+    }
+
+    const loadFrame = (index: number): Promise<void> => {
+      if (index < 0 || index >= TOTAL_FRAMES) return Promise.resolve();
+      if (framesRef.current[index] || loadingSetRef.current.has(index)) return Promise.resolve();
+
+      loadingSetRef.current.add(index);
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = getFrameUrl(index + 1);
+
+        const finish = () => {
+          loadingSetRef.current.delete(index);
+          if (cancelled) return resolve();
+          framesRef.current[index] = img;
+          needsDrawRef.current = true;
+          scheduleRender();
+          resolve();
+        };
+
+        img.onload = () => {
+          if (typeof img.decode === 'function') {
+            img.decode().then(finish).catch(finish);
+          } else {
+            finish();
+          }
+        };
+        img.onerror = () => {
+          loadingSetRef.current.delete(index);
+          resolve();
+        };
+      });
+    };
+
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+
+    // Pause Hero RAF loop cleanly whenever scrolled past Hero
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        inViewRef.current = entry.isIntersecting;
+        if (entry.isIntersecting) {
+          needsDrawRef.current = true;
+          scheduleRender();
+        } else if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { rootMargin: '120px' }
+    );
+    visibilityObserver.observe(section);
+
+    // Priority preload opening frames (1..10), then idle-yielding progressive batches of 3
+    const runPreloadQueue = async () => {
+      if (prefersReducedMotion) {
+        await loadFrame(TOTAL_FRAMES - 1);
+        return;
+      }
+
+      const initialPriority = Array.from({ length: 10 }, (_, i) => i);
+      await Promise.all(initialPriority.map((i) => loadFrame(i)));
+
+      const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+      if (nav.connection?.saveData) return;
+
+      const remaining = Array.from({ length: TOTAL_FRAMES - 10 }, (_, i) => i + 10);
+      const batchSize = 3;
+      for (let i = 0; i < remaining.length; i += batchSize) {
+        if (cancelled) break;
+        await yieldToIdle(250);
+        if (cancelled) break;
+        const slice = remaining.slice(i, i + batchSize);
+        await Promise.all(slice.map((idx) => loadFrame(idx)));
+      }
+    };
+    void runPreloadQueue();
+
+    const gsapCtx = gsap.context(() => {
+      if (prefersReducedMotion) return;
+
+      ScrollTrigger.create({
+        trigger: section,
+        start: 'top top',
+        end: 'bottom bottom',
+        scrub: true,
+        onUpdate: (self) => {
+          const nextTarget = clamp01(self.progress) * (TOTAL_FRAMES - 1);
+          targetFrameRef.current = nextTarget;
+          scheduleRender();
+
+          const rounded = Math.round(nextTarget);
+          for (let offset = -2; offset <= 4; offset++) {
+            const candidate = rounded + offset;
+            if (candidate >= 0 && candidate < TOTAL_FRAMES && !framesRef.current[candidate]) {
+              void loadFrame(candidate);
+            }
+          }
+        },
+      });
+    }, sectionRef);
+
+    scheduleRender();
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      visibilityObserver.disconnect();
       window.removeEventListener('resize', resizeCanvas);
       gsapCtx.revert();
     };

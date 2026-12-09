@@ -16,9 +16,10 @@ const MIME_MAP: Record<string, string> = {
 };
 
 function serveStaticProjectAssetsPlugin(): Plugin {
-  const outputDir = path.resolve(__dirname, 'output');
-  const projectDir = path.resolve(__dirname, 'Project');
-  const splineDir = path.resolve(__dirname, 'spline');
+  const rootDir = import.meta.dirname;
+  const outputDir = path.resolve(rootDir, 'output');
+  const projectDir = path.resolve(rootDir, 'Project');
+  const splineDir = path.resolve(rootDir, 'spline');
 
   const serveMiddleware = (
     req: { url?: string },
@@ -68,9 +69,15 @@ function serveStaticProjectAssetsPlugin(): Plugin {
       server.middlewares.use(serveMiddleware);
     },
     writeBundle(options) {
-      const outDir = options.dir ? path.resolve(options.dir) : path.resolve(__dirname, 'dist');
+      const outDir = options.dir ? path.resolve(options.dir) : path.resolve(rootDir, 'dist');
       if (fs.existsSync(outputDir)) {
-        fs.cpSync(outputDir, path.join(outDir, 'output'), { recursive: true });
+        const destOutput = path.join(outDir, 'output');
+        fs.mkdirSync(destOutput, { recursive: true });
+        for (const entry of fs.readdirSync(outputDir)) {
+          if (entry.toLowerCase().endsWith('.webp')) {
+            fs.cpSync(path.join(outputDir, entry), path.join(destOutput, entry));
+          }
+        }
       }
       if (fs.existsSync(splineDir)) {
         fs.cpSync(splineDir, path.join(outDir, 'spline'), { recursive: true });
@@ -81,6 +88,23 @@ function serveStaticProjectAssetsPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), serveStaticProjectAssetsPlugin()],
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/gsap/')) {
+            return 'vendor-gsap';
+          }
+          if (id.includes('node_modules/motion/') || id.includes('node_modules/framer-motion/')) {
+            return 'vendor-motion';
+          }
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: false,

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { IconArrowRight, IconArrowUpRight } from '@tabler/icons-react';
-import aboutPortraitImage from '../../image/about.png';
+import aboutPortraitImage from '../assets/optimized/about.webp';
 import studioBgClean from '../assets/cinematic-bg-clean.webp';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -91,6 +91,7 @@ export function AboutSection() {
         <img
           src={studioBgClean}
           alt=""
+          loading="lazy"
           decoding="async"
           className="h-full w-full object-cover object-center opacity-55"
         />
@@ -198,6 +199,7 @@ export function AboutSection() {
                 <img
                   src={aboutPortraitImage}
                   alt="Gandha Swaroopan, AI-Native Creator"
+                  loading="lazy"
                   decoding="async"
                   draggable={false}
                   className="portrait-soft-mask relative h-full w-full object-cover object-right-bottom md:h-[58dvh] lg:h-[80dvh] xl:h-[86dvh] md:max-h-[800px] md:w-auto md:max-w-none md:object-contain md:object-right-bottom drop-shadow-[0_24px_48px_rgba(0,8,24,0.85)] select-none"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconDeviceMobile, IconFlame, IconSnowflake, IconTemperature, IconWifi } from '@tabler/icons-react';
-import bottleCutawayImg from '../../../Project/Bottle.png';
+import bottleCutawayImg from '../../assets/optimized/bottle.webp';
 import type { StoryboardScene } from '../../data/projectsData';
 import { useInViewport } from './useInViewport';
 

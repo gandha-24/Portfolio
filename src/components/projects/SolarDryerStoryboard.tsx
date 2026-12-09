@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { IconSun, IconTemperature, IconWind } from '@tabler/icons-react';
-import solarAgarbatiImg from '../../../Project/Solar Agarbati.png';
+import solarAgarbatiImg from '../../assets/optimized/solar-agarbati.webp';
 import type { StoryboardScene } from '../../data/projectsData';
 import { useInViewport } from './useInViewport';
 

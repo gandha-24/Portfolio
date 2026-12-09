@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -9,12 +9,15 @@ import {
   IconSun,
   IconTemperature,
 } from '@tabler/icons-react';
-import bottleCutawayImg from '../../Project/Bottle.png';
-import solarAgarbatiImg from '../../Project/Solar Agarbati.png';
+import bottleCutawayImg from '../assets/optimized/bottle.webp';
+import solarAgarbatiImg from '../assets/optimized/solar-agarbati.webp';
 import dronePhoto from '../../Project/drone.jpeg';
 import { FEATURED_PROJECTS, type ProjectItem } from '../data/projectsData';
 import { LocalLlmStoryboard } from './projects/LocalLlmStoryboard';
-import { ProjectDetailModal } from './projects/ProjectDetailModal';
+
+const LazyProjectDetailModal = lazy(() =>
+  import('./projects/ProjectDetailModal').then((m) => ({ default: m.ProjectDetailModal }))
+);
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -103,7 +106,8 @@ function ProjectMediaPanel({ project }: { project: ProjectItem }) {
         <img
           src={asset.src}
           alt={asset.alt}
-          decoding="sync"
+          loading="lazy"
+          decoding="async"
           draggable={false}
           className={`h-full w-full select-none transition-transform duration-500 ease-out motion-reduce:transition-none group-hover/media:scale-[1.04] ${
             asset.fit === 'cover' ? 'object-cover' : 'object-contain p-2'
@@ -124,7 +128,7 @@ function ProjectMediaPanel({ project }: { project: ProjectItem }) {
   return null;
 }
 
-function ProjectCard({
+const ProjectCard = memo(function ProjectCard({
   project,
   index,
   onExplore,
@@ -280,11 +284,19 @@ function ProjectCard({
       </div>
     </article>
   );
-}
+});
 
 export function ProjectsSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
+
+  const handleExplore = useCallback((project: ProjectItem) => {
+    setSelectedProject(project);
+  }, []);
+
+  const handleCloseModal = useCallback(() => {
+    setSelectedProject(null);
+  }, []);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -367,17 +379,21 @@ export function ProjectsSection() {
               key={project.id}
               project={project}
               index={index}
-              onExplore={setSelectedProject}
+              onExplore={handleExplore}
             />
           ))}
         </div>
       </div>
 
-      {/* Full-Screen Project Specification Modal */}
-      <ProjectDetailModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-      />
+      {/* Lazy-Loaded Project Specification Modal */}
+      {selectedProject && (
+        <Suspense fallback={null}>
+          <LazyProjectDetailModal
+            project={selectedProject}
+            onClose={handleCloseModal}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

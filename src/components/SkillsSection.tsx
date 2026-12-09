@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion } from 'motion/react';
@@ -34,7 +34,7 @@ import {
   IconSparkles,
   IconTopologyStar3,
 } from '@tabler/icons-react';
-import toolsUsedImage from '../../image/tool used .png';
+import toolsUsedImage from '../assets/optimized/tools-used.webp';
 import { SKILL_CATEGORIES, type SkillCategory } from '../data/skillsData';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -119,7 +119,7 @@ function renderToolIcon(toolId: string, color: string, name: string) {
   }
 }
 
-function SkillCategoryCard({
+const SkillCategoryCard = memo(function SkillCategoryCard({
   category,
   expanded,
   onToggle,
@@ -292,15 +292,15 @@ function SkillCategoryCard({
       </div>
     </article>
   );
-}
+});
 
 export function SkillsSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
-  const toggleCategory = (id: string) => {
+  const toggleCategory = useCallback((id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  }, []);
 
   const row1Expanded = Boolean(expandedIds[SKILL_CATEGORIES[0].id] || expandedIds[SKILL_CATEGORIES[1].id]);
   const row2Expanded = Boolean(expandedIds[SKILL_CATEGORIES[2].id] || expandedIds[SKILL_CATEGORIES[3].id]);
@@ -409,6 +409,7 @@ export function SkillsSection() {
         <img
           src={toolsUsedImage}
           alt="Gandha Swaroopan alongside his AI Tools, Web and App Development, and Video Editing and Content technology stack"
+          loading="lazy"
           decoding="async"
           draggable={false}
           className="block w-full h-auto object-contain select-none"

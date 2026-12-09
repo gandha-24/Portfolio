@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -8,7 +8,10 @@ import {
   IconBrandX,
   IconMail,
 } from '@tabler/icons-react';
-import { SplineSceneCanvas } from './contact/SplineSceneCanvas';
+
+const LazySplineSceneCanvas = lazy(() =>
+  import('./contact/SplineSceneCanvas').then((m) => ({ default: m.SplineSceneCanvas }))
+);
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -98,8 +101,28 @@ export function ContactSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null);
+  const [shouldLoadSpline, setShouldLoadSpline] = useState(false);
 
   const activeIdx = hoveredIdx ?? focusedIdx;
+
+  // Defer downloading @splinetool/runtime & scene.splinecode until user scrolls near Contact
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || shouldLoadSpline) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShouldLoadSpline(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '900px 0px' }
+    );
+
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [shouldLoadSpline]);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -150,26 +173,31 @@ export function ContactSection() {
       {/* Oversized Background Typography behind the 3D model (matching Hero CREATOR style) */}
       <div
         aria-hidden="false"
-        className="contact-dock-reveal pointer-events-none absolute inset-0 z-[5] flex items-center justify-center px-4 pb-[52dvh] sm:pb-[20dvh] select-none"
+        className="contact-dock-reveal pointer-events-none absolute inset-0 z-[5] flex items-start sm:items-center justify-center px-3 sm:px-6 pt-[17dvh] sm:pt-0 sm:pb-[24dvh] md:pb-[20dvh] select-none"
       >
         <h2
           id="contact-heading"
-          className="font-display text-[17vw] sm:text-[11.5vw] md:text-[10.5vw] lg:text-[9.2vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-center sm:whitespace-nowrap"
+          className="font-display text-[19vw] sm:text-[11.2vw] md:text-[10.5vw] lg:text-[9.2vw] font-black uppercase tracking-[-0.04em] leading-[0.86] text-center sm:whitespace-nowrap"
           style={{
             background:
-              'linear-gradient(180deg, rgba(148, 186, 224, 0.28) 0%, rgba(100, 128, 168, 0.16) 58%, rgba(51, 65, 85, 0.06) 100%)',
+              'linear-gradient(180deg, rgba(176, 212, 248, 0.42) 0%, rgba(118, 158, 206, 0.25) 56%, rgba(56, 78, 108, 0.09) 100%)',
             WebkitBackgroundClip: 'text',
             backgroundClip: 'text',
             color: 'transparent',
           }}
         >
-          LET&apos;S CONNECT
+          LET&apos;S{' '}
+          <span className="block sm:inline">CONNECT</span>
         </h2>
       </div>
 
-      {/* Full-Screen Centered Spline 3D Model Canvas (above background typography) */}
+      {/* Full-Screen Centered Spline 3D Model Canvas (deferred until approaching viewport) */}
       <div className="absolute inset-0 z-10">
-        <SplineSceneCanvas />
+        {shouldLoadSpline && (
+          <Suspense fallback={null}>
+            <LazySplineSceneCanvas />
+          </Suspense>
+        )}
       </div>
 
       {/* Open stage spacer pushing unboxed contact dock cleanly to bottom edge */}

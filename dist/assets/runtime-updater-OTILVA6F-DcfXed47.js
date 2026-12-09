@@ -1,0 +1,1 @@
+export{g as updateAllMaterials,Ft as updateDocumentSchema,Dt as updateLibSchema,p as updateMaterialSchema,R as updateObjectStateRec,D as updateObjectsSchema,d as updateTextValues}from"./runtime-chunk-X6EIDOWS-D4wk_S3z.js";import"./runtime-chunk-KPOUV3HD-bPvIaOCA.js";

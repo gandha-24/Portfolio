@@ -1,9 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import { Application } from '@splinetool/runtime';
 
+type SplineActiveCamera = {
+  zoom?: number;
+  cameraType?: string;
+  setZoom?: (cameraType: string, zoomValue: number) => void;
+  updateProjectionMatrix?: () => void;
+};
+
+type SplineInternalApp = Application & {
+  _scene?: { activeCamera?: SplineActiveCamera };
+  _requestRenderAutoMode?: () => void;
+};
+
+function getResponsiveZoom(width: number): number {
+  if (width < 480) return 0.56;
+  if (width < 640) return 0.66;
+  if (width < 768) return 0.76;
+  if (width < 1024) return 0.88;
+  return 1;
+}
+
 export function SplineSceneCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const appRef = useRef<Application | null>(null);
+  const baseCameraZoomRef = useRef<number | null>(null);
+  const readyRef = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
@@ -13,17 +36,48 @@ export function SplineSceneCanvas() {
     if (!container || !canvas) return;
 
     let cancelled = false;
-    let app: Application | null = null;
+
+    const applyResponsiveZoom = () => {
+      const app = appRef.current as SplineInternalApp | null;
+      if (!app || !readyRef.current) return;
+      const factor = getResponsiveZoom(window.innerWidth);
+      try {
+        const cam = app._scene?.activeCamera;
+        if (cam) {
+          if (baseCameraZoomRef.current === null && typeof cam.zoom === 'number' && cam.zoom > 0) {
+            baseCameraZoomRef.current = cam.zoom;
+          }
+          const baseZoom = baseCameraZoomRef.current ?? 1;
+          const nextZoom = baseZoom * factor;
+          if (typeof cam.setZoom === 'function' && cam.cameraType) {
+            cam.setZoom(cam.cameraType, nextZoom);
+          } else {
+            cam.zoom = nextZoom;
+          }
+          cam.updateProjectionMatrix?.();
+          app._requestRenderAutoMode?.();
+        } else {
+          app.setZoom(factor);
+        }
+      } catch {
+        // Ignore if camera zoom unsupported on instance
+      }
+    };
 
     const initSpline = async () => {
       try {
-        app = new Application(canvas, { renderer: 'webgl' });
+        const app = new Application(canvas, { renderer: 'webgl' });
+        appRef.current = app;
         await app.load('/spline/scene.splinecode');
+        if (cancelled) {
+          app.dispose();
+          return;
+        }
+        readyRef.current = true;
         app.setBackgroundColor('rgba(0, 0, 0, 0)');
         app.setGlobalEvents(true);
-        if (!cancelled) {
-          setLoaded(true);
-        }
+        applyResponsiveZoom();
+        setLoaded(true);
       } catch {
         if (!cancelled) {
           setLoadError(true);
@@ -32,15 +86,39 @@ export function SplineSceneCanvas() {
     };
 
     void initSpline();
+    window.addEventListener('resize', applyResponsiveZoom, { passive: true });
+
+    // Pause Spline WebGL rendering when scrolled away to preserve GPU & battery
+    const visibilityObserver = new IntersectionObserver(
+      ([entry]) => {
+        const app = appRef.current;
+        if (!app || !readyRef.current) return;
+        try {
+          if (entry.isIntersecting) {
+            if (app.isStopped) app.play();
+          } else {
+            if (!app.isStopped) app.stop();
+          }
+        } catch {
+          // Ignore if runtime not ready yet
+        }
+      },
+      { rootMargin: '250px', threshold: 0.01 }
+    );
+    visibilityObserver.observe(container);
 
     return () => {
       cancelled = true;
-      if (app) {
+      readyRef.current = false;
+      window.removeEventListener('resize', applyResponsiveZoom);
+      visibilityObserver.disconnect();
+      if (appRef.current) {
         try {
-          app.dispose();
+          appRef.current.dispose();
         } catch {
           // Safe cleanup on unmount
         }
+        appRef.current = null;
       }
     };
   }, []);
@@ -57,22 +135,10 @@ export function SplineSceneCanvas() {
         className="relative z-10 block h-full w-full cursor-grab active:cursor-grabbing outline-none"
       />
 
-      {/* Soft cinematic edge vignette blending the 3D scene naturally into the dark navy-black backdrop */}
+      {/* Soft bottom pedestal blend into dark backdrop without obscuring backdrop typography */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-28 bg-gradient-to-b from-[#010b1c] via-[#010b1c]/45 to-transparent"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-32 bg-gradient-to-t from-[#01040b] via-[#01040b]/55 to-transparent"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0 z-20 w-16 sm:w-28 bg-gradient-to-r from-[#010713] to-transparent"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 z-20 w-16 sm:w-28 bg-gradient-to-l from-[#010713] to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-24 bg-gradient-to-t from-[#01040b] via-[#01040b]/55 to-transparent"
       />
 
       {/* Non-blocking subtle loader until Spline geometry finishes */}
